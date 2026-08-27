@@ -13,3 +13,4 @@ ubuntu/zero-checksum-unsigned.patch
 ubuntu/force-inline-talloc-chunk-from-ptr.patch
 fix-for-openssl4-compat.patch
 kernel-module-openssl4-compat.patch
+openssl_deprecated_apis.patch

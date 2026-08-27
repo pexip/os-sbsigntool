@@ -1,0 +1,202 @@
+From b97da163e53358641ac50110fcfdbdea7e8eef94 Mon Sep 17 00:00:00 2001
+From: Steve McIntyre <steve.mcintyre@pexip.com>
+Date: Thu, 27 Aug 2026 13:12:21 +0100
+Subject: [PATCH] Stop using deprecated openssl 1.0 APIs
+
+Lots of older pre-1.1 APIs have been deprecated for ages, and are
+removed altogether in some configurations. They're not needed any
+more, so remove the calls unless people are using ancient versions of
+openssl:
+
+ERR_load_crypto_strings
+OpenSSL_add_all_digests
+OpenSSL_add_all_ciphers
+
+Signed-off-by: Steve McIntyre <steve.mcintyre@pexip.com>
+---
+ src/sbattach.c  | 2 +-
+ src/sbkeysync.c | 2 +-
+ src/sbvarsign.c | 2 +-
+ src/sbverify.c  | 2 +-
+ 4 files changed, 4 insertions(+), 4 deletions(-)
+
+Index: os-sbsigntool/src/sbattach.c
+===================================================================
+--- os-sbsigntool.orig/src/sbattach.c
++++ os-sbsigntool/src/sbattach.c
+@@ -231,9 +231,9 @@ int main(int argc, char **argv)
+ 		return EXIT_FAILURE;
+ 	}
+ 
++#if OPENSSL_VERSION_NUMBER < 0x10100000L
+ 	ERR_load_crypto_strings();
+ 	OpenSSL_add_all_digests();
+-#if OPENSSL_VERSION_NUMBER < 0x10100000L
+ 	OPENSSL_config(NULL);
+ #else
+ 	OPENSSL_init_crypto(OPENSSL_INIT_LOAD_CONFIG, NULL);
+Index: os-sbsigntool/src/sbkeysync.c
+===================================================================
+--- os-sbsigntool.orig/src/sbkeysync.c
++++ os-sbsigntool/src/sbkeysync.c
+@@ -935,10 +935,10 @@ int main(int argc, char **argv)
+ 		return EXIT_FAILURE;
+ 	}
+ 
++#if OPENSSL_VERSION_NUMBER < 0x10100000L
+ 	ERR_load_crypto_strings();
+ 	OpenSSL_add_all_digests();
+ 	OpenSSL_add_all_ciphers();
+-#if OPENSSL_VERSION_NUMBER < 0x10100000L
+ 	OPENSSL_config(NULL);
+ #else
+ 	OPENSSL_init_crypto(OPENSSL_INIT_LOAD_CONFIG, NULL);
+Index: os-sbsigntool/src/sbvarsign.c
+===================================================================
+--- os-sbsigntool.orig/src/sbvarsign.c
++++ os-sbsigntool/src/sbvarsign.c
+@@ -509,10 +509,10 @@ int main(int argc, char **argv)
+ 	}
+ 
+ 	/* initialise openssl */
++#if OPENSSL_VERSION_NUMBER < 0x10100000L
+ 	OpenSSL_add_all_digests();
+ 	OpenSSL_add_all_ciphers();
+ 	ERR_load_crypto_strings();
+-#if OPENSSL_VERSION_NUMBER < 0x10100000L
+ 	OPENSSL_config(NULL);
+ #else
+ 	OPENSSL_init_crypto(OPENSSL_INIT_LOAD_CONFIG, NULL);
+Index: os-sbsigntool/src/sbverify.c
+===================================================================
+--- os-sbsigntool.orig/src/sbverify.c
++++ os-sbsigntool/src/sbverify.c
+@@ -239,9 +239,9 @@ int main(int argc, char **argv)
+ 	verbose = 0;
+ 	detached_sig_filename = NULL;
+ 
++#if OPENSSL_VERSION_NUMBER < 0x10100000L
+ 	OpenSSL_add_all_digests();
+ 	ERR_load_crypto_strings();
+-#if OPENSSL_VERSION_NUMBER < 0x10100000L
+ 	OPENSSL_config(NULL);
+ #else
+ 	OPENSSL_init_crypto(OPENSSL_INIT_LOAD_CONFIG, NULL);
+Index: os-sbsigntool/src/sbsign.c
+===================================================================
+--- os-sbsigntool.orig/src/sbsign.c
++++ os-sbsigntool/src/sbsign.c
+@@ -230,11 +230,11 @@ int main(int argc, char **argv)
+ 
+ 	talloc_steal(ctx, ctx->image);
+ 
++#if OPENSSL_VERSION_NUMBER < 0x10100000L
+ 	ERR_load_crypto_strings();
+ 	ERR_load_BIO_strings();
+ 	OpenSSL_add_all_digests();
+ 	OpenSSL_add_all_ciphers();
+-#if OPENSSL_VERSION_NUMBER < 0x10100000L
+ 	OPENSSL_config(NULL);
+ #else
+ 	OPENSSL_init_crypto(OPENSSL_INIT_LOAD_CONFIG, NULL);
+Index: os-sbsigntool/src/kmodsign.c
+===================================================================
+--- os-sbsigntool.orig/src/kmodsign.c
++++ os-sbsigntool/src/kmodsign.c
+@@ -96,7 +96,7 @@ static void display_openssl_errors(int l
+ 		return;
+ 	fprintf(stderr, "At main.c:%d:\n", l);
+ 
+-	while ((e = ERR_get_error_line(&file, &line))) {
++	while ((e = ERR_peek_error_line(&file, &line))) {
+ 		ERR_error_string(e, buf);
+ 		fprintf(stderr, "- SSL %s: %s:%d\n", buf, file, line);
+ 	}
+@@ -109,7 +109,7 @@ static void drain_openssl_errors(void)
+ 
+ 	if (ERR_peek_error() == 0)
+ 		return;
+-	while (ERR_get_error_line(&file, &line)) {}
++	while (ERR_peek_error_line(&file, &line)) {}
+ }
+ 
+ #define ERR(cond, fmt, ...)				\
+@@ -171,8 +171,10 @@ int main(int argc, char **argv)
+ 	X509 *x509;
+ 	BIO *b, *bd = NULL, *bm;
+ 	int opt, n;
++#if OPENSSL_VERSION_NUMBER < 0x10100000L
+ 	OpenSSL_add_all_algorithms();
+ 	ERR_load_crypto_strings();
++#endif
+ 	ERR_clear_error();
+ 
+ 	key_pass = getenv("KBUILD_SIGN_PIN");
+@@ -283,7 +285,9 @@ int main(int argc, char **argv)
+ 	}
+ 
+ 	/* Digest the module data. */
++#if OPENSSL_VERSION_NUMBER < 0x10100000L
+ 	OpenSSL_add_all_digests();
++#endif
+ 	display_openssl_errors(__LINE__);
+ 	digest_algo = EVP_get_digestbyname(hash_algo);
+ 	ERR(!digest_algo, "EVP_get_digestbyname");
+Index: os-sbsigntool/src/Makefile.am
+===================================================================
+--- os-sbsigntool.orig/src/Makefile.am
++++ os-sbsigntool/src/Makefile.am
+@@ -4,10 +4,6 @@ bin_PROGRAMS = sbsign sbverify sbattach
+ coff_headers = coff/external.h coff/pe.h
+ AM_CFLAGS = -Wall -Wextra --std=gnu99
+ 
+-if HAVE_OPENSSL3
+-AM_CFLAGS += -DOPENSSL_API_COMPAT=0x10100000L
+-endif
+-
+ common_SOURCES = idc.c idc.h image.c image.h fileio.c fileio.h \
+ 	efivars.h $(coff_headers)
+ common_LDADD = ../lib/ccan/libccan.a $(libcrypto_LIBS)
+Index: os-sbsigntool/src/image.c
+===================================================================
+--- os-sbsigntool.orig/src/image.c
++++ os-sbsigntool/src/image.c
+@@ -42,7 +42,7 @@
+ #include <ccan/talloc/talloc.h>
+ #include <ccan/read_write_all/read_write_all.h>
+ #include <ccan/build_assert/build_assert.h>
+-#include <openssl/sha.h>
++#include <openssl/evp.h>
+ 
+ #include "fileio.h"
+ #include "image.h"
+@@ -521,10 +521,12 @@ err:
+ int image_hash_sha256(struct image *image, uint8_t digest[])
+ {
+ 	struct region *region;
+-	SHA256_CTX ctx;
+ 	int rc, i;
++	EVP_MD_CTX *ctx = EVP_MD_CTX_new();
++	const EVP_MD *md = EVP_get_digestbyname("sha256");
++	unsigned int len = 0;
+ 
+-	rc = SHA256_Init(&ctx);
++	rc = EVP_DigestInit_ex(ctx, md, NULL);
+ 	if (!rc)
+ 		return -1;
+ 
+@@ -537,12 +539,12 @@ int image_hash_sha256(struct image *imag
+ 				region->size);
+ 
+ #endif
+-		rc = SHA256_Update(&ctx, region->data, region->size);
++		rc = EVP_DigestUpdate(ctx, region->data, region->size);
+ 		if (!rc)
+ 			return -1;
+ 	}
+ 
+-	rc = SHA256_Final(digest, &ctx);
++	rc = EVP_DigestFinal_ex(ctx, digest, &len);
+ 
+ 	return !rc;
+ }
